@@ -38,16 +38,23 @@ async function run() {
 
         const db = client.db('mealBridgeDB');
         const usersCollection = db.collection('users');
+        const donationsCollection = db.collection('donations');
 
 
 
         // custom middlewares
         const verifyFBToken = async (req, res, next) => {
             const authHeader = req.headers.authorization;
+            console.log(req.headers);
+
             if (!authHeader) {
+
                 return res.status(401).send({ message: 'unauthorized access' })
             }
+
             const token = authHeader.split(' ')[1];
+            console.log(token);
+
             if (!token) {
                 return res.status(401).send({ message: 'unauthorized access' })
             }
@@ -63,7 +70,20 @@ async function run() {
             }
         };
 
-       // user post api
+
+        //admin verify
+        const verifyAdmin = async (req, res, next) => {
+            const email = req.decoded.email;
+            const query = { email }
+            const user = await usersCollection.findOne(query);
+            if (!user || user.role !== 'admin') {
+                return res.status(403).send({ message: 'forbidden access' })
+            }
+            next();
+        }
+
+
+        // user post api
         app.post('/users', async (req, res) => {
             const email = req.body.email;
             const userExists = await usersCollection.findOne({ email })
@@ -77,6 +97,122 @@ async function run() {
         });
 
 
+        // GET: Get user role by email
+        app.get('/users/:email/role', verifyFBToken, async (req, res) => {
+            try {
+                const email = req.params.email;
+
+                if (!email) {
+                    return res.status(400).send({ message: 'Email is required' });
+                }
+
+                const user = await usersCollection.findOne({ email });
+
+                if (!user) {
+                    return res.status(404).send({ message: 'User not found' });
+                }
+
+                res.send({ role: user.role || 'user' });
+            } catch (error) {
+                console.error('Error getting user role:', error);
+                res.status(500).send({ message: 'Failed to get role' });
+            }
+        });
+
+        //get all user
+        app.get('/users', verifyFBToken, async (req, res) => {
+            const users = await usersCollection.find().toArray();
+            res.send(users);
+        });
+
+
+        //update role
+
+        app.patch("/users/:id/role", verifyFBToken, async (req, res) => {
+            const { id } = req.params;
+            const { role } = req.body;
+
+            // ✅ Role validation check
+            if (!["admin", "user", "restaurant", "charity"].includes(role)) {
+                return res.status(400).send({ message: "Invalid role" });
+            }
+
+            try {
+                const result = await usersCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { role } }
+                );
+                res.send({ message: `User role updated to ${role}`, result });
+            } catch (error) {
+                console.error("Error updating user role", error);
+                res.status(500).send({ message: "Failed to update user role" });
+            }
+        });
+
+
+        //delete user
+        app.delete('/users/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const result = await usersCollection.deleteOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
+
+
+        // get user profile by email
+
+        app.get('/users/:email', async (req, res) => {
+            const email = req.params.email;
+            console.log("Fetching user with email:", email);
+
+            try {
+                const user = await usersCollection.findOne({ email: email });
+                console.log("User found:", user);
+                if (!user) {
+                    return res.status(404).send({ message: 'User not found' });
+                }
+                res.send(user);
+            } catch (error) {
+                console.error('Error fetching user:', error);
+                res.status(500).send({ message: 'Internal Server Error' });
+            }
+        });
+
+
+
+        //restaurant role------------>
+
+
+        //  ADD DONATION API
+        app.post('/donations', async (req, res) => {
+            const donation = req.body;
+            donation.created_at = new Date();
+            const result = await donationsCollection.insertOne(donation);
+            res.send(result);
+        });
+
+
+        // GET all donations
+        app.get('/donations', async (req, res) => {
+            const donations = await donationsCollection.find().toArray();
+            res.send(donations);
+        });
+
+        // PATCH donation status
+        app.patch('/donations/:id/status', async (req, res) => {
+            const id = req.params.id;
+            const { status } = req.body;
+
+            const result = await donationsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { status: status } }
+            );
+            res.send(result);
+        });
+
+
+
+
+
 
 
 
@@ -84,8 +220,8 @@ async function run() {
 
 
         // Send a ping to confirm a successful connection
-        //await client.db("admin").command({ ping: 1 });
-        //console.log("Pinged your deployment. You successfully connected to MongoDB!");
+        await client.db("admin").command({ ping: 1 });
+        console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
         // Ensures that the client will close when you finish/error
         //await client.close();
