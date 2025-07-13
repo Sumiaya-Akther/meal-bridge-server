@@ -3,7 +3,7 @@ const cors = require('cors');
 require('dotenv').config();
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const admin = require("firebase-admin");
-//const stripe = require('stripe')(process.env.PAYMENT_GATWAY_KEY);
+const stripe = require('stripe')(process.env.PAYMENT_GATWAY_KEY);
 const app = express();
 const port = process.env.PORT || 5000;
 
@@ -39,6 +39,8 @@ async function run() {
         const db = client.db('mealBridgeDB');
         const usersCollection = db.collection('users');
         const donationsCollection = db.collection('donations');
+        const charityRequestCollection = db.collection('charityRequest');
+        const transactionsCollection = db.collection('payments');
         const featuredCollection = db.collection('featureds');
 
 
@@ -272,6 +274,85 @@ async function run() {
         });
 
 
+
+
+        //payment and stripe related api
+
+
+
+        // GET charity request by user email (for checking existing requests)
+        app.get('/charity-requests', async (req, res) => {
+            try {
+                const email = req.query.email;
+                if (!email) return res.status(400).send({ message: 'Email is required' });
+
+                const request = await charityRequestCollection.findOne({ email });
+                res.send(request || null);
+            } catch (error) {
+                console.error('Error fetching charity request:', error);
+                res.status(500).send({ message: 'Internal Server Error' });
+            }
+        });
+
+        // POST new charity request (create new role request)
+        app.post('/charity-requests', async (req, res) => {
+            const { email, name, organizationName, mission, transactionId } = req.body;
+
+            try {
+                // Check if request already exists & pending or approved
+                const existing = await charityRequestCollection.findOne({ email });
+
+                if (existing && (existing.status === 'Pending' || existing.status === 'Approved')) {
+                    return res.status(409).send({ message: 'Request already exists or already approved.' });
+                }
+
+                // Insert new charity request
+                const newRequest = {
+                    name,
+                    email,
+                    organizationName,
+                    mission,
+                    transactionId,
+                    status: 'Pending',
+                    requestDate: new Date()
+                };
+                const requestResult = await charityRequestCollection.insertOne(newRequest);
+
+                // Insert transaction record
+                const transaction = {
+                    transactionId,
+                    amount: 25,
+                    email,
+                    purpose: 'Charity Role Request',
+                    date: new Date()
+                };
+                const transactionResult = await transactionsCollection.insertOne(transaction);
+
+                res.send({ requestResult, transactionResult });
+            } catch (error) {
+                console.error('Charity request error:', error.message);
+                res.status(500).send({ message: 'Internal Server Error' });
+            }
+        });
+
+
+
+
+        app.post('/create-payment-intent', async (req, res) => {
+            const { amount } = req.body;
+
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount, // 2500 = $25
+                    currency: 'usd',
+                    payment_method_types: ['card'],
+                });
+
+                res.send({ clientSecret: paymentIntent.client_secret });
+            } catch (err) {
+                res.status(500).send({ error: err.message });
+            }
+        });
 
 
 
