@@ -278,10 +278,8 @@ async function run() {
 
         //payment and stripe related api
 
-
-
         // GET charity request by user email (for checking existing requests)
-        app.get('/charity-requests', async (req, res) => {
+        app.get('/charity-requests', verifyFBToken, async (req, res) => {
             try {
                 const email = req.query.email;
                 if (!email) return res.status(400).send({ message: 'Email is required' });
@@ -295,7 +293,7 @@ async function run() {
         });
 
         // POST new charity request (create new role request)
-        app.post('/charity-requests', async (req, res) => {
+        app.post('/charity-requests', verifyFBToken, async (req, res) => {
             const { email, name, organizationName, mission, transactionId } = req.body;
 
             try {
@@ -337,7 +335,6 @@ async function run() {
 
 
 
-
         app.post('/create-payment-intent', async (req, res) => {
             const { amount } = req.body;
 
@@ -353,6 +350,50 @@ async function run() {
                 res.status(500).send({ error: err.message });
             }
         });
+
+
+
+        //get charity all request for admin dashboard
+
+        app.get('/charity-role-requests', verifyFBToken, async (req, res) => {
+            const result = await charityRequestCollection.find().toArray();
+            res.send(result);
+        });
+
+        //Approve Charity Request and Update Role
+
+        app.patch('/charity-role-requests/approve/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const email = req.body.email;
+
+            const filter = { _id: new ObjectId(id) };
+
+            const updateStatus = {
+                $set: { status: 'Approved' }
+            };
+
+            const requestResult = await charityRequestCollection.updateOne(filter, updateStatus);
+            const updateUser = await usersCollection.updateOne(
+                { email: email },
+                { $set: { role: 'charity' } }
+            );
+
+            res.send({ requestResult, updateUser });
+        });
+
+
+        //Reject Charity Request
+
+        app.patch('/charity-role-requests/reject/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+
+            const filter = { _id: new ObjectId(id) };
+            const updateStatus = { $set: { status: 'Rejected' } };
+
+            const result = await charityRequestCollection.updateOne(filter, updateStatus);
+            res.send(result);
+        });
+
 
 
 
