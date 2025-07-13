@@ -39,6 +39,7 @@ async function run() {
         const db = client.db('mealBridgeDB');
         const usersCollection = db.collection('users');
         const donationsCollection = db.collection('donations');
+        const featuredCollection = db.collection('featureds');
 
 
 
@@ -183,7 +184,7 @@ async function run() {
 
 
         //  ADD DONATION API
-        app.post('/donations', async (req, res) => {
+        app.post('/donations', verifyFBToken, async (req, res) => {
             const donation = req.body;
             donation.created_at = new Date();
             const result = await donationsCollection.insertOne(donation);
@@ -192,13 +193,13 @@ async function run() {
 
 
         // GET all donations
-        app.get('/donations', async (req, res) => {
+        app.get('/donations', verifyFBToken, async (req, res) => {
             const donations = await donationsCollection.find().toArray();
             res.send(donations);
         });
 
         // PATCH donation status
-        app.patch('/donations/:id/status', async (req, res) => {
+        app.patch('/donations/:id/status', verifyFBToken, async (req, res) => {
             const id = req.params.id;
             const { status } = req.body;
 
@@ -208,6 +209,75 @@ async function run() {
             );
             res.send(result);
         });
+
+
+        // GET all donations by restaurant email
+        app.get('/donations/restaurant/:email', verifyFBToken, async (req, res) => {
+            const email = req.params.email;
+            const result = await donationsCollection.find({ restaurantEmail: email }).toArray();
+            res.send(result);
+        });
+
+
+        // DELETE a donation by ID
+        app.delete('/donations/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const result = await donationsCollection.deleteOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
+
+
+        // GET donation by ID
+        app.get('/donations/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const donation = await donationsCollection.findOne({ _id: new ObjectId(id) });
+            res.send(donation);
+        });
+
+        // PATCH update donation
+        app.patch('/donations/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const updated = req.body;
+
+            const result = await donationsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: updated }
+            );
+            res.send(result);
+        });
+
+
+        // Get all verified donations
+        app.get('/donations-data/verified', verifyFBToken, async (req, res) => {
+            try {
+                const donations = await donationsCollection.find({ status: 'Verified' }).toArray();
+                res.send(donations);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to fetch verified donations' });
+            }
+        });
+
+        // Patch: Feature a donation
+        app.patch('/donations/:id/feature', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            try {
+                const result = await donationsCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { featured: true } }
+                );
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to feature donation' });
+            }
+        });
+
+
+
+
+
+
+
+
 
 
 
