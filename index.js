@@ -204,6 +204,24 @@ async function run() {
             res.send(result);
         });
 
+        //GET /reviews?email=user@gmail.com
+
+        app.get("/reviews", verifyFBToken, async (req, res) => {
+            const email = req.query.email;
+            const reviews = await reviewsCollection.find({ reviewerEmail: email }).toArray();
+            res.send(reviews);
+        });
+
+
+        //DELETE /reviews/:id
+
+        app.delete("/reviews/:id", verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const result = await reviewsCollection.deleteOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
+
+
 
 
 
@@ -432,7 +450,7 @@ async function run() {
         //. Get All Reviews for a Donation
 
         app.get('/donations/:id/reviews', async (req, res) => {
-            const donationId = req.params.donationId;
+            const donationId = req.params.id;
             const result = await reviewsCollection.find({ donationId }).toArray();
             res.send(result);
         });
