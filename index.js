@@ -303,6 +303,63 @@ async function run() {
             }
         });
 
+        //-----------restaurant dashboard for requesed donation------------>
+
+        // GET: Get all donation requests for restaurant
+        app.get('/restaurant/donation-requests', verifyFBToken, async (req, res) => {
+            const email = req.decoded.email;
+            const result = await donationRequestsCollection.find({ restaurantEmail: email }).toArray();
+            res.send(result);
+        });
+
+        // PATCH: Accept a request and update donation status
+        app.patch('/donation-requests/accept/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const { donationId } = req.body;
+
+            const acceptResult = await donationRequestsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { status: 'Accepted' } }
+            );
+
+            // Reject other requests for same donation
+            const rejectOthers = await donationRequestsCollection.updateMany(
+                {
+                    donationId,
+                    _id: { $ne: new ObjectId(id) }
+                },
+                { $set: { status: 'Rejected' } }
+            );
+
+            // Update donation status
+            const updateDonation = await donationsCollection.updateOne(
+                { _id: new ObjectId(donationId) },
+                { $set: { donationStatus: 'Requested', charityEmail: req.body.charityEmail } }
+            );
+
+            res.send({ acceptResult, rejectOthers, updateDonation });
+        });
+
+        // PATCH: Reject a single request
+        app.patch('/donation-requests/reject/:id', verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const result = await donationRequestsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { status: 'Rejected' } }
+            );
+            res.send(result);
+        });
+
+
+
+
+
+
+
+
+
+
+
         //-----------------for details page------------------>
         //Save to Favorites (User/Charity only)
 
@@ -359,11 +416,8 @@ async function run() {
             res.send(result);
         });
 
-
-
-
-
         //------------------------------------------------------------------------->
+
 
 
         //payment and stripe related api
