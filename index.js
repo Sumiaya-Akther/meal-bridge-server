@@ -353,6 +353,32 @@ async function run() {
 
 
 
+
+        // GET: /user-transactions/:email
+        app.get('/user-transactions/:email', async (req, res) => {
+            const email = req.params.email;
+
+            const transactions = await transactionsCollection.find({ email }).toArray();
+
+            const results = await Promise.all(
+                transactions.map(async (tx) => {
+                    const match = await charityRequestCollection.findOne({ transactionId: tx.transactionId });
+
+                    return {
+                        transactionId: tx.transactionId,
+                        amount: tx.amount,
+                        date: tx.date,
+                        status: match?.status || 'Pending', // Default fallback
+                    };
+                })
+            );
+
+            res.send(results);
+        });
+
+
+
+
         //get charity all request for admin dashboard
 
         app.get('/charity-role-requests', verifyFBToken, async (req, res) => {
