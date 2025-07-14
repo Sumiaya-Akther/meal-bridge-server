@@ -592,6 +592,50 @@ async function run() {
         });
 
 
+        //GET /charity/my-pickups
+
+        app.get("/charity/my-pickups", verifyFBToken, async (req, res) => {
+            const email = req.query.email;
+
+            // Get accepted donation requests for this charity
+            const requests = await donationRequestsCollection.find({
+                charityEmail: email,
+                status: "Accepted"
+            }).toArray();
+
+            // Join with donation info
+            const donationIds = requests.map((r) => new ObjectId(r.donationId));
+            const donations = await donationsCollection.find({
+                _id: { $in: donationIds }
+            }).toArray();
+
+            // Combine request and donation data
+            const result = requests.map((req) => {
+                const matchedDonation = donations.find(d => d._id.toString() === req.donationId);
+                return {
+                    ...req,
+                    ...matchedDonation,
+                };
+            });
+
+            res.send(result);
+        });
+
+        //PATCH /donations/pickup/:id
+
+        app.patch("/donations/pickup/:id", verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+
+            const updateStatus = await donationsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { donationStatus: "Picked Up" } }
+            );
+
+            res.send(updateStatus);
+        });
+
+
+
 
 
 
