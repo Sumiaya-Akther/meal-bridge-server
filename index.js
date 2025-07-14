@@ -41,6 +41,9 @@ async function run() {
         const donationsCollection = db.collection('donations');
         const charityRequestCollection = db.collection('charityRequest');
         const transactionsCollection = db.collection('payments');
+        const favoritesCollection = db.collection('favourite');
+        const donationRequestsCollection = db.collection('donationRequests');
+        const reviewsCollection = db.collection('review');
         const featuredCollection = db.collection('featureds');
 
 
@@ -200,6 +203,33 @@ async function run() {
             res.send(donations);
         });
 
+
+        // Get All Verified Donations (for All Donations Page)
+        app.get('/all-donations', verifyFBToken, async (req, res) => {
+            const search = req.query.search || '';
+            const sortField = req.query.sort || '';
+            const sortOrder = req.query.order === 'desc' ? -1 : 1;
+
+            const filter = { status: 'Verified' };
+
+            if (search) {
+                filter.location = { $regex: search, $options: 'i' };
+            }
+
+            const sortOption = {};
+            if (sortField) {
+                sortOption[sortField] = sortOrder;
+            }
+
+            const donations = await donationsCollection
+                .find(filter)
+                .sort(sortOption)
+                .toArray();
+
+            res.send(donations);
+        });
+
+
         // PATCH donation status
         app.patch('/donations/:id/status', verifyFBToken, async (req, res) => {
             const id = req.params.id;
@@ -273,7 +303,67 @@ async function run() {
             }
         });
 
+        //-----------------for details page------------------>
+        //Save to Favorites (User/Charity only)
 
+        app.post('/favorites', async (req, res) => {
+            const favorite = req.body; // includes: userEmail, donationId, title, image, etc.
+            const result = await favoritesCollection.insertOne(favorite);
+            res.send(result);
+        });
+
+
+        //Submit Donation Request (Charity only)
+
+        app.post('/donation-requests', async (req, res) => {
+            const request = req.body;
+            request.status = 'Pending';
+            request.createdAt = new Date();
+
+            const result = await donationRequestsCollection.insertOne(request);
+            res.send(result);
+        });
+
+        //Confirm Pickup (Charity only)
+
+        app.patch('/donations/pickup/:id', async (req, res) => {
+            const id = req.params.id;
+            const filter = { _id: new ObjectId(id) };
+            const updateDoc = {
+                $set: {
+                    donationStatus: 'Picked Up'
+                }
+            };
+            const result = await donationsCollection.updateOne(filter, updateDoc);
+            res.send(result);
+        });
+
+
+        //Submit Review (Charity or User)
+
+        app.post('/donations/:id/reviews', async (req, res) => {
+            const review = req.body;
+            review.createdAt = new Date();
+
+            const result = await reviewsCollection.insertOne(review);
+            res.send(result);
+        });
+
+
+
+        //. Get All Reviews for a Donation
+
+        app.get('/donations/:id/reviews', async (req, res) => {
+            const donationId = req.params.donationId;
+            const result = await reviewsCollection.find({ donationId }).toArray();
+            res.send(result);
+        });
+
+
+
+
+
+        //------------------------------------------------------------------------->
 
 
         //payment and stripe related api
