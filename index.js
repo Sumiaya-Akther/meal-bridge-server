@@ -407,7 +407,6 @@ async function run() {
         });
 
 
-
         //. Get All Reviews for a Donation
 
         app.get('/donations/:id/reviews', async (req, res) => {
@@ -565,7 +564,32 @@ async function run() {
         });
 
 
+        //---------------------------charity--------->
 
+        //GET /charity/my-requests
+
+        app.get("/charity/my-requests", verifyFBToken, async (req, res) => {
+            const email = req.query.email;
+            const result = await donationRequestsCollection.find({ charityEmail: email }).toArray();
+            res.send(result);
+        });
+
+        //DELETE /donation-requests/:id (Cancel if Pending)
+
+        app.delete("/donation-requests/:id", verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+
+            // Optional: only allow deletion if status is "Pending"
+            const request = await donationRequestsCollection.findOne({ _id: new ObjectId(id) });
+            if (!request) return res.status(404).send({ message: "Request not found" });
+
+            if (request.status !== "Pending") {
+                return res.status(400).send({ message: "Only pending requests can be cancelled" });
+            }
+
+            const result = await donationRequestsCollection.deleteOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
 
 
 
