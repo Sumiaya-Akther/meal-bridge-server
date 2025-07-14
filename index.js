@@ -185,6 +185,28 @@ async function run() {
 
 
 
+        // user dashboard-------------------->
+
+        // GET /favorites?email
+
+        app.get("/favorites", verifyFBToken, async (req, res) => {
+            const email = req.query.email;
+            const favorites = await favoritesCollection.find({ userEmail: email }).toArray();
+            res.send(favorites);
+        });
+
+
+        //DELETE /favorites/:id
+
+        app.delete("/favorites/:id", verifyFBToken, async (req, res) => {
+            const id = req.params.id;
+            const result = await favoritesCollection.deleteOne({ _id: new ObjectId(id) });
+            res.send(result);
+        });
+
+
+
+
         //restaurant role------------>
 
 
