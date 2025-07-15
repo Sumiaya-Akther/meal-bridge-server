@@ -184,6 +184,32 @@ async function run() {
         });
 
 
+        // admin Manage Requests page
+
+        // Get all donation requests for admin
+        app.get('/admin/charity-requests', async (req, res) => {
+            try {
+                const result = await donationRequestsCollection.find().toArray();
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to fetch charity requests' });
+            }
+        });
+
+
+        // Delete a request by ID
+        app.delete('/admin/charity-requests/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                const result = await donationRequestsCollection.deleteOne({ _id: new ObjectId(id) });
+                res.send(result);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to delete request' });
+            }
+        });
+
+
+
 
         // user dashboard-------------------->
 
@@ -343,6 +369,9 @@ async function run() {
             }
         });
 
+
+
+
         //-----------restaurant dashboard for requesed donation------------>
 
         // GET: Get all donation requests for restaurant
@@ -450,7 +479,7 @@ async function run() {
         //. Get All Reviews for a Donation
 
         app.get('/donations/:id/reviews', async (req, res) => {
-            const donationId = req.params.id;
+            const donationId = req.params.donationId;
             const result = await reviewsCollection.find({ donationId }).toArray();
             res.send(result);
         });
