@@ -422,13 +422,6 @@ async function run() {
 
 
 
-
-
-
-
-
-
-
         //-----------------for details page------------------>
         //Save to Favorites (User/Charity only)
 
@@ -748,6 +741,34 @@ async function run() {
         });
 
 
+        // for home page
+
+        //featured section
+
+        app.get('/featured/donations', async (req, res) => {
+            try {
+                const featuredDonations = await donationsCollection.find({ featured: true }).toArray();
+                res.send(featuredDonations);
+            } catch (error) {
+                res.status(500).send({ error: 'Failed to fetch featured donations' });
+            }
+        });
+
+
+        // show charitu request 
+        app.get('/latest/charity-requests', async (req, res) => {
+            try {
+                const result = await charityRequestCollection
+                    .find()
+                    .sort({ created_at: -1 }) // newest first
+                    .limit(3)
+                    .toArray();
+
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: 'Error fetching charity requests' });
+            }
+        });
 
 
 
@@ -763,7 +784,7 @@ async function run() {
 
 
         // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
+        // await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
         // Ensures that the client will close when you finish/error
